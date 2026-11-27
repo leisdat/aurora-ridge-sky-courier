@@ -1,53 +1,52 @@
-// Keyboard and pointer input. Held keys give a steering direction; one-shot presses (start or
-// restart, pause) are queued as bit flags and taken once by the loop, so a press between two
-// frames is never lost and never counted twice.
+// input.js — keyboard and mouse flight controls, read once per frame.
 
-export const ACTION_CONFIRM = 1;
-export const ACTION_PAUSE = 2;
-
-const LEFT = new Set(['ArrowLeft', 'KeyA']);
-const RIGHT = new Set(['ArrowRight', 'KeyD']);
-const CONFIRM = new Set(['Space', 'Enter']);
-const PAUSE = new Set(['KeyP', 'Escape']);
-
-export function createInput(target) {
-  let left = false;
-  let right = false;
-  let actions = 0;
-
-  window.addEventListener('keydown', (event) => {
-    if (LEFT.has(event.code)) left = true;
-    else if (RIGHT.has(event.code)) right = true;
-    else if (CONFIRM.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_CONFIRM;
-    } else if (PAUSE.has(event.code)) {
-      if (!event.repeat) actions |= ACTION_PAUSE;
-    } else return;
-    event.preventDefault();
-  });
-  window.addEventListener('keyup', (event) => {
-    if (LEFT.has(event.code)) left = false;
-    else if (RIGHT.has(event.code)) right = false;
-  });
-  // A key released while the tab is hidden never sends keyup: let go of everything on blur.
-  window.addEventListener('blur', () => {
-    left = false;
-    right = false;
-  });
-  target.addEventListener('pointerdown', () => {
-    actions |= ACTION_CONFIRM;
-  });
-
-  return {
-    /** -1 for left, 1 for right, 0 for neither or both. */
-    direction() {
-      return (right ? 1 : 0) - (left ? 1 : 0);
-    },
-    /** The one-shot presses since the last call, as ACTION_* flags. */
-    takeActions() {
-      const taken = actions;
-      actions = 0;
-      return taken;
-    },
+export function createInput(canvas) {
+  const keys = new Set();
+  const state = {
+    pitch: 0, roll: 0, throttleDelta: 0,
+    cameraPressed: false, restartPressed: false, startPressed: false,
+    mouseSteer: false,
   };
+  let mouseX = 0.5, mouseY = 0.5, mouseDown = false;
+
+  addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+    if (e.repeat) return;
+    keys.add(e.key.toLowerCase());
+    if (e.key.toLowerCase() === 'c') state.cameraPressed = true;
+    if (e.key.toLowerCase() === 'r') state.restartPressed = true;
+    if (e.key === 'Enter' || e.key === ' ') state.startPressed = true;
+  });
+  addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  canvas.addEventListener('pointermove', (e) => {
+    mouseX = e.clientX / innerWidth;
+    mouseY = e.clientY / innerHeight;
+  });
+  canvas.addEventListener('pointerdown', () => { mouseDown = true; state.startPressed = true; });
+  addEventListener('pointerup', () => { mouseDown = false; });
+
+  // Sample the held keys (and the mouse, when held) into control deflections.
+  state.sample = () => {
+    let pitch = 0, roll = 0, throttleDelta = 0;
+    // Kind, readable mapping: Up climbs, Down descends (not a real stick's
+    // inverted elevator), Left/Right and A/D bank, W/S work the throttle.
+    if (keys.has('arrowup')) pitch += 1;
+    if (keys.has('arrowdown')) pitch -= 1;
+    if (keys.has('arrowleft') || keys.has('a')) roll -= 1;
+    if (keys.has('arrowright') || keys.has('d')) roll += 1;
+    if (keys.has('w')) throttleDelta += 1;
+    if (keys.has('s')) throttleDelta -= 1;
+    if (keys.has('shift')) throttleDelta += 1;
+    if (mouseDown) {
+      roll += (mouseX - 0.5) * 2.2;
+      pitch += (0.5 - mouseY) * 1.8;
+    }
+    state.pitch = Math.max(-1, Math.min(1, pitch));
+    state.roll = Math.max(-1, Math.min(1, roll));
+    state.throttleDelta = Math.max(-1, Math.min(1, throttleDelta));
+  };
+  state.takeCamera = () => { const v = state.cameraPressed; state.cameraPressed = false; return v; };
+  state.takeRestart = () => { const v = state.restartPressed; state.restartPressed = false; return v; };
+  state.takeStart = () => { const v = state.startPressed; state.startPressed = false; return v; };
+  return state;
 }
