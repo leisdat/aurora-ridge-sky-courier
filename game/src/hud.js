@@ -6,11 +6,21 @@ import { headingLabel } from './flight-model.js';
 import { roundRect } from './render-world.js';
 
 function panel(ctx, x, y, w, h) {
-  ctx.fillStyle = 'rgba(10,18,26,0.72)';
+  // Frosted glass: vertical gradient, a bright top edge, hairline border.
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, 'rgba(24,40,58,0.78)');
+  g.addColorStop(0.5, 'rgba(12,22,34,0.74)');
+  g.addColorStop(1, 'rgba(8,15,24,0.80)');
+  ctx.fillStyle = g;
   roundRect(ctx, x, y, w, h, 10); ctx.fill();
-  ctx.strokeStyle = 'rgba(140,200,255,0.35)';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(150,205,255,0.30)';
+  ctx.lineWidth = 1;
   roundRect(ctx, x, y, w, h, 10); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.20)';
+  ctx.beginPath();
+  ctx.moveTo(x + 10, y + 1);
+  ctx.lineTo(x + w - 10, y + 1);
+  ctx.stroke();
 }
 
 function readout(ctx, x, y, label, value, unit, colour = '#bfe6ff') {

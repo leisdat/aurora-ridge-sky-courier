@@ -4,7 +4,7 @@
 import { createPlane, stepPlane } from './flight-model.js';
 import { createInput } from './input.js';
 import { createMission, updateMission } from './missions.js';
-import { makeProjector, drawSky, drawTerrain, drawRings, drawPlaneChase, drawCockpit } from './render-world.js';
+import { makeProjector, drawSky, drawTerrain, drawRings, drawPlaneChase, drawPlaneShadow, drawCockpit, drawPostGrade } from './render-world.js';
 import { drawHUD } from './hud.js';
 import { setupShot } from './shots.js';
 
@@ -81,8 +81,11 @@ function render() {
   drawSky(ctx, W, H, plane);
   drawTerrain(ctx, W, H, plane, project);
   drawRings(ctx, plane, project, mission.nextRing, mission.flash);
-  if (camera === 'chase') drawPlaneChase(ctx, W, H, plane);
-  else drawCockpit(ctx, W, H, plane);
+  if (camera === 'chase') {
+    drawPlaneShadow(ctx, plane, project);
+    drawPlaneChase(ctx, W, H, plane);
+  } else drawCockpit(ctx, W, H, plane);
+  drawPostGrade(ctx, W, H, elapsed);
   drawHUD(ctx, W, H, plane, mission, camera);
 
   if (mission.phase === 'title') drawTitle();
